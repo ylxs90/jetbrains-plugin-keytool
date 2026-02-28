@@ -1,0 +1,39 @@
+<idea-plugin>
+    <id>com.example.ssl-certificate-viewer</id>
+    <name>SSL Certificate Viewer</name>
+    <version>1.0.0</version>
+    <vendor>Your Name</vendor>
+
+    <description>
+        View SSL/TLS certificate details directly in the IDE.
+        Supports PEM, DER, PKCS#8, PKCS#12 formats.
+    </description>
+
+    <!-- 兼容所有 IntelliJ Platform IDE，无需额外配置 -->
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Editor 预览：在文本编辑器旁边显示证书详情 -->
+        <fileEditorProvider
+                implementation="rs.xio.plugins.sslviewer.editor.CertificatePreviewEditorProvider"
+                order="first"/>
+
+        <!-- Tool Window：保留原来的侧边栏面板（可选） -->
+        <toolWindow
+                id="Certificate Viewer"
+                anchor="right"
+                factoryClass="rs.xio.plugins.sslviewer.ui.CertificateToolWindowFactory"/>
+    </extensions>
+
+    <actions>
+        <!-- 右键文件时出现的 Action -->
+        <action
+                id="SslViewer.ShowCertificate"
+                class="rs.xio.plugins.sslviewer.actions.ShowCertificateAction"
+                text="View Certificate Info"
+                description="Parse and display SSL certificate information">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>
