@@ -26,6 +26,8 @@ data class CertificateInfo(
     val rawDetails: String? = null
 )
 
+
+@Suppress("unused")
 object CertificateParser {
 
     fun parse(file: File): Result<List<CertificateInfo>> = runCatching {
@@ -77,7 +79,7 @@ object CertificateParser {
     }
 
     // ── PKCS#12 ──────────────────────────────────────────────────────────
-    private fun parsePKCS12(bytes: ByteArray, filename: String): List<CertificateInfo> {
+    private fun parsePKCS12(bytes: ByteArray, _filename: String): List<CertificateInfo> {
         // 先尝试无密码
         val passwords = listOf(CharArray(0), "changeit".toCharArray(), "password".toCharArray())
         for (pwd in passwords) {
@@ -86,7 +88,7 @@ object CertificateParser {
             }
         }
         // 无法自动解密，返回基本信息；UI 可根据 format/subject 识别并提示用户输入密码
-        val pfx = PKCS12PfxPdu(bytes)
+        val _pfx = PKCS12PfxPdu(bytes)
         return listOf(
             CertificateInfo(
                 format = "PKCS#12 (password protected)",
@@ -102,7 +104,7 @@ object CertificateParser {
     /**
      * 供 UI 在用户输入密码后直接调用。
      */
-    fun parsePKCS12WithPassword(bytes: ByteArray, filename: String, password: CharArray): List<CertificateInfo> =
+    fun parsePKCS12WithPassword(bytes: ByteArray, _filename: String, password: CharArray): List<CertificateInfo> =
         parsePkcs12Internal(bytes, password)
 
     private fun parsePkcs12Internal(bytes: ByteArray, password: CharArray): List<CertificateInfo> {
