@@ -51,6 +51,6 @@ tasks {
     }
     patchPluginXml {
         sinceBuild.set("251")
-        untilBuild.set("261.*")
+        untilBuild.set("999.*")
     }
 }
