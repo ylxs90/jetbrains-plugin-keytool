@@ -88,7 +88,7 @@ object CertificateParser {
             }
         }
         // 无法自动解密，返回基本信息；UI 可根据 format/subject 识别并提示用户输入密码
-        val _pfx = PKCS12PfxPdu(bytes)
+        val pfx = PKCS12PfxPdu(bytes)
         return listOf(
             CertificateInfo(
                 format = "PKCS#12 (password protected)",
