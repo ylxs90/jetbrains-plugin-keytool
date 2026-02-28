@@ -3,6 +3,7 @@ package rs.xio.plugins.sslviewer.parser
 
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.openssl.PEMParser
+import org.bouncycastle.pkcs.PKCS10CertificationRequest
 import org.bouncycastle.pkcs.PKCS12PfxPdu
 import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo
 import java.io.File
@@ -40,7 +41,7 @@ object CertificateParser {
         }
     }
 
-    // ── PEM ──────────────────────────────────────────────────────────────
+    // ── PEM / CSR ────────────────────────────────────────────────────────
     private fun parsePEM(content: String): List<CertificateInfo> {
         val results = mutableListOf<CertificateInfo>()
         val parser = PEMParser(StringReader(content))
@@ -48,6 +49,7 @@ object CertificateParser {
         while (obj != null) {
             when (obj) {
                 is X509CertificateHolder -> results.add(obj.toCertInfo("PEM"))
+                is PKCS10CertificationRequest -> results.add(obj.toCsrInfo())
                 is PKCS8EncryptedPrivateKeyInfo -> results.add(
                     CertificateInfo(
                         format = "PKCS#8 (Encrypted Private Key)",
@@ -60,7 +62,7 @@ object CertificateParser {
                         rawDetails = "Encrypted PKCS#8 Private Key"
                     )
                 )
-                // 可继续扩展 CSR、CRL 等
+                // 还可以扩展 CRL 等格式
             }
             obj = parser.readObject()
         }
@@ -80,15 +82,10 @@ object CertificateParser {
         val passwords = listOf(CharArray(0), "changeit".toCharArray(), "password".toCharArray())
         for (pwd in passwords) {
             runCatching {
-                val ks = KeyStore.getInstance("PKCS12")
-                ks.load(bytes.inputStream(), pwd)
-                return ks.aliases().toList().mapNotNull { alias ->
-                    (ks.getCertificate(alias) as? X509Certificate)
-                        ?.toCertInfo("PKCS#12 [alias: $alias]")
-                }
+                return parsePkcs12Internal(bytes, pwd)
             }
         }
-        // 无法自动解密，返回基本信息
+        // 无法自动解密，返回基本信息；UI 可根据 format/subject 识别并提示用户输入密码
         val pfx = PKCS12PfxPdu(bytes)
         return listOf(
             CertificateInfo(
@@ -102,10 +99,48 @@ object CertificateParser {
         )
     }
 
+    /**
+     * 供 UI 在用户输入密码后直接调用。
+     */
+    fun parsePKCS12WithPassword(bytes: ByteArray, filename: String, password: CharArray): List<CertificateInfo> =
+        parsePkcs12Internal(bytes, password)
+
+    private fun parsePkcs12Internal(bytes: ByteArray, password: CharArray): List<CertificateInfo> {
+        val ks = KeyStore.getInstance("PKCS12")
+        ks.load(bytes.inputStream(), password)
+        return ks.aliases().toList().mapNotNull { alias ->
+            (ks.getCertificate(alias) as? X509Certificate)
+                ?.toCertInfo("PKCS#12 [alias: $alias]")
+        }
+    }
+
     // ── 扩展函数 ─────────────────────────────────────────────────────────
     private fun X509CertificateHolder.toCertInfo(format: String): CertificateInfo {
         val cert = toX509Certificate()
         return cert.toCertInfo(format)
+    }
+
+    private fun PKCS10CertificationRequest.toCsrInfo(): CertificateInfo {
+        val subjectName = subject.toString()
+        val publicKeyAlg = subjectPublicKeyInfo.algorithm.algorithm.id
+        return CertificateInfo(
+            format = "CSR (PKCS#10)",
+            subject = subjectName,
+            issuer = "N/A",
+            serialNumber = "N/A",
+            notBefore = "N/A",
+            notAfter = "N/A",
+            signatureAlgorithm = signatureAlgorithm.algorithm.id,
+            publicKeyAlgorithm = publicKeyAlg,
+            subjectAltNames = emptyList(),
+            fingerprint = "N/A",
+            rawDetails = buildString {
+                appendLine("Type: CSR (PKCS#10)")
+                appendLine("Subject: $subjectName")
+                appendLine("Public Key Algorithm: $publicKeyAlg")
+                appendLine("Signature Algorithm: ${signatureAlgorithm.algorithm.id}")
+            }
+        )
     }
 
     private fun X509CertificateHolder.toX509Certificate(): X509Certificate {

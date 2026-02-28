@@ -1,9 +1,5 @@
 package rs.xio.plugins.sslviewer.ui
 
-
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTabbedPane
 import com.intellij.ui.table.JBTable
@@ -13,24 +9,9 @@ import java.awt.BorderLayout
 import javax.swing.*
 import javax.swing.table.DefaultTableModel
 
-class CertificateToolWindowFactory : ToolWindowFactory {
-
-    companion object {
-        private val panels = mutableMapOf<Project, CertificatePanel>()
-
-        fun updateContent(project: Project, certs: List<CertificateInfo>) {
-            panels[project]?.showCertificates(certs)
-        }
-    }
-
-    override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val panel = CertificatePanel()
-        panels[project] = panel
-        val content = toolWindow.contentManager.factory.createContent(panel, "", false)
-        toolWindow.contentManager.addContent(content)
-    }
-}
-
+/**
+ * 只作为编辑器预览面板使用，不再绑定 ToolWindow。
+ */
 class CertificatePanel : JPanel(BorderLayout()) {
 
     private val tabs = JBTabbedPane()
@@ -39,6 +20,21 @@ class CertificatePanel : JPanel(BorderLayout()) {
         tabs.background = UIUtil.getPanelBackground()
         add(tabs, BorderLayout.CENTER)
         showPlaceholder()
+    }
+
+    fun showError(message: String) {
+        tabs.removeAll()
+        val area = JTextArea(message).apply {
+            isEditable = false
+            lineWrap = true
+            wrapStyleWord = true
+        }
+        val panel = JPanel(BorderLayout()).apply {
+            add(JBScrollPane(area), BorderLayout.CENTER)
+        }
+        tabs.addTab("Error", panel)
+        revalidate()
+        repaint()
     }
 
     fun showCertificates(certs: List<CertificateInfo>) {
@@ -58,7 +54,6 @@ class CertificatePanel : JPanel(BorderLayout()) {
     private fun buildCertPanel(cert: CertificateInfo): JComponent {
         val outer = JPanel(BorderLayout())
 
-        // 概览表格
         val data = arrayOf(
             arrayOf("Format",             cert.format),
             arrayOf("Subject",            cert.subject),
@@ -79,7 +74,6 @@ class CertificatePanel : JPanel(BorderLayout()) {
             columnModel.getColumn(1).preferredWidth = 500
         }
 
-        // 原始详情
         val rawArea = JTextArea(cert.rawDetails).apply {
             isEditable = false
             font = java.awt.Font("Monospaced", java.awt.Font.PLAIN, 11)
@@ -95,7 +89,7 @@ class CertificatePanel : JPanel(BorderLayout()) {
 
     private fun showPlaceholder() {
         val label = JLabel(
-            "Right-click a certificate file → 'View Certificate Info'",
+            "Open a certificate / key / CSR file to see details",
             SwingConstants.CENTER
         )
         val panel = JPanel(BorderLayout()).apply {
